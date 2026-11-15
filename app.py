@@ -10,6 +10,7 @@ Descripción: Servidor web Flask con:
 """
 
 from flask import Flask, render_template, request, redirect, url_for, flash, session
+from werkzeug.security import generate_password_hash, check_password_hash
 from functools import wraps
 from db import get_db_connection, init_db
 import json
@@ -79,11 +80,11 @@ def login():
         password = request.form.get('password', '').strip()
 
         conn = get_db_connection()
-        query = "SELECT * FROM usuario WHERE email = ? AND password = ?;"
-        usuario = conn.execute(query, (email, password)).fetchone()
+        query = "SELECT * FROM usuario WHERE email = ?;"
+        usuario = conn.execute(query, (email,)).fetchone()
         conn.close()
 
-        if usuario:
+        if usuario and check_password_hash(usuario['password'], password):
             session['usuario_id'] = usuario['id_usuario']
             session['nombre'] = usuario['nombre']
             session['apellido'] = usuario['apellido']
@@ -114,11 +115,11 @@ def login_cliente():
         password = request.form.get('password', '').strip()
 
         conn = get_db_connection()
-        query = "SELECT * FROM cliente WHERE email = ? AND password = ?;"
-        cliente = conn.execute(query, (email, password)).fetchone()
+        query = "SELECT * FROM cliente WHERE email = ?;"
+        cliente = conn.execute(query, (email,)).fetchone()
         conn.close()
 
-        if cliente:
+        if cliente and check_password_hash(cliente['password'], password):
             session['cliente_id'] = cliente['id_cliente']
             session['cliente_nombre'] = cliente['nombre']
             session['cliente_telefono'] = cliente['telefono']
@@ -155,12 +156,13 @@ def registro():
             return redirect(url_for('login_cliente'))
 
         try:
+            password_hash = generate_password_hash(password, method='pbkdf2:sha256')
             cursor.execute(
                 """
                 INSERT INTO cliente (nombre, apellido, telefono, email, password, direccion)
                 VALUES (?, ?, ?, ?, ?, ?);
                 """,
-                (nombre, apellido, telefono, email, password, direccion)
+                (nombre, apellido, telefono, email, password_hash, direccion)
             )
             conn.commit()
             flash('¡Cuenta creada exitosamente! Ahora puedes iniciar sesión.', 'success')
